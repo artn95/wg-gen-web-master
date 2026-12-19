@@ -1,0 +1,34 @@
+name: iOS Мандавошка
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios-mandavoshka/**"
+      - ".github/workflows/ios-mandavoshka.yml"
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios-mandavoshka
+        run: xcodegen
+      - name: Build (unsigned)
+        working-directory: ios-mandavoshka
+        run: |
+          xcodebuild -project Mandavoshka.xcodeproj -scheme Mandavoshka -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SYMROOT=$PWD/build build
+      - name: Package IPA
+        working-directory: ios-mandavoshka
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/Mandavoshka.app Payload/
+          zip -qry Mandavoshka-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mandavoshka-unsigned-ipa
+          path: ios-mandavoshka/Mandavoshka-unsigned.ipa

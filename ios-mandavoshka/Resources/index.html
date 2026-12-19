@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мандавошка</title>
+<meta name="claude:search" content="Настольная игра на деревянной доске-кресте для четырёх игроков: у каждого пять фишек в мандале, игроки бросают два кубика, обходят круг против часовой, рубят чужие фишки, прячутся в домиках и загоняют свои фишки домой. Играть можно вчетвером на одном устройстве или против ботов. Похожа на «Не сердись» и Лудо.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#3b2616,#1c120a);--ink:#fff6e8;--wood:#e2c595;--wood2:#d4b17a;--line:#6e4422;--mut:light-dark(#e6cfae,#bfa686);
+--c0:#a8322a;--c1:#e27a4c;--c2:#2f5fae;--c3:#2b1d18}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+h1{font:400 clamp(32px,5vw,48px)/1.05 "Russo One",sans-serif;margin:4px 0 6px}
+.sub{color:var(--mut);margin:0 0 14px}
+#board{position:relative;width:min(100%,86vh);aspect-ratio:1;margin:auto;border-radius:10px;padding:2.2%;
+background:radial-gradient(ellipse at 30% 20%,#f0d9b0,transparent 60%),repeating-linear-gradient(92deg,var(--wood) 0 7px,var(--wood2) 7px 9px,var(--wood) 9px 19px);
+box-shadow:0 0 0 10px #5a3518,0 0 0 13px #3a210e,0 20px 50px #000a;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));grid-template-rows:repeat(15,minmax(0,1fr));gap:.45%}
+.c{border:1.5px solid var(--line);border-radius:14%;background:#e8cd9f;box-shadow:inset 0 1px 2px #0003;position:relative}
+.c svg,.mand svg{position:absolute;inset:0;width:100%;height:100%}
+.c svg *,.mand svg *{stroke:var(--line);fill:none;stroke-width:3}
+.c svg circle.pip{fill:var(--line);stroke:none}
+.c.safe{background:#ecd4a8}
+.c.go{outline:3px solid var(--pc);outline-offset:-5px}
+.mand{position:relative;pointer-events:none}
+.pc.picked{outline:4px solid #fff;animation:none;transform:scale(1.12)}
+.dst{z-index:7;align-self:center;justify-self:center;width:64%;aspect-ratio:1;border-radius:50%;padding:0;min-height:0;border:3px dashed #1f5fd0;background:#ffffffcc;color:#1a2f60;font:400 clamp(10px,1.6vw,15px) 'Russo One';cursor:pointer;box-shadow:0 0 0 3px #fff8}
+.dst:hover,.dst:focus-visible{background:#fff;outline:3px solid #1f5fd0}
+.jail{z-index:4;display:grid;gap:2px;align-content:start;padding:3px;background:#5a35184d;border:1.5px dashed var(--line);border-radius:10px}
+.jail .mini2{width:100%;border-width:1px;box-shadow:0 1px 2px #0008;cursor:default}
+
+.mand svg *{stroke-width:1.1;opacity:.6}
+.pc{position:relative;z-index:3;align-self:center;justify-self:center;width:80%;aspect-ratio:1;border-radius:50%;background-image:radial-gradient(circle at 35% 30%,#fff5 0,transparent 60%);border:2px solid #0009;box-shadow:inset 0 -3px 0 #0003,0 3px 5px #0008;transition:transform .15s}
+.pc svg{position:absolute;inset:6%;width:88%;height:88%}.pc svg *{fill:none;stroke:var(--sw,#2a140a);stroke-width:2.6;stroke-linecap:round;opacity:.75}
+.pc.can{cursor:pointer}
+#board .c,#board .pc{cursor:pointer}
+#board{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@keyframes bob{to{translate:0 -12%}}
+@media(prefers-reduced-motion:reduce){.pc svg{position:absolute;inset:6%;width:88%;height:88%}.pc svg *{fill:none;stroke:var(--sw,#2a140a);stroke-width:2.6;stroke-linecap:round;opacity:.75}
+.pc.can{animation:none}}
+aside{display:grid;gap:14px}
+.panel{background:#ffffff12;border-radius:14px;padding:14px 16px}
+.turn{display:flex;gap:16px;align-items:center}
+#status{font:400 22px/1.2 "Russo One",sans-serif}
+#hint{color:var(--mut);margin-top:6px;min-height:1.5em}
+.dice{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.die{flex:none;width:64px;height:64px;border-radius:14px;background:#fffaf0;border:3px solid var(--line);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;box-shadow:0 5px 0 #0006}
+.die i{border-radius:50%;background:#2a1a0e;margin:2px;visibility:hidden}
+.die.used{opacity:.3}.die.sum{display:grid;place-items:center;font:400 20px 'Russo One';color:#2a1a0e;padding:0}.die.sum[hidden]{display:none}.die.sel{outline:4px solid #fff;outline-offset:2px}
+.die.rolling{animation:spin .4s}
+#extra{color:var(--mut);font-size:14px}
+.die.void{opacity:.35;background:#f3c9c3}
+.bdie{position:absolute;z-index:5;width:5.4%;aspect-ratio:1;border-radius:16%;background:#fffaf0;border:2px solid #2a1a0e;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:.6%;box-shadow:2px 4px 6px #0008;pointer-events:none}
+.bdie i{border-radius:50%;background:#2a1a0e;margin:12%;visibility:hidden}
+.bdie.void{outline:3px solid #d8312a;outline-offset:2px}
+.bdie.throw{animation:throw .7s cubic-bezier(.2,.7,.3,1)}
+@keyframes throw{from{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1.6);opacity:.2}}
+@media(prefers-reduced-motion:reduce){.bdie.throw{animation:none}}
+.c.flyc{background:#efd6a6}
+.c.swamp{background:#b89a6c}
+.mini{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0008;margin-left:3px;vertical-align:middle}
+@keyframes spin{50%{transform:rotate(180deg) scale(.8)}}
+.pl{display:flex;align-items:center;gap:10px;padding:6px 0}
+.dot{width:20px;height:20px;border-radius:50%;flex:none;border:2px solid #0006}
+.pl.on{font-weight:600}.pl.on .dot{outline:3px solid #fff}
+.pl small{margin-left:auto;color:var(--mut)}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:0;padding:0 14px}
+select{background:#ffffff22;color:var(--ink)}select option{color:#000}
+button{background:var(--wood);color:#3b2616;font-weight:600;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details summary{cursor:pointer;font-weight:600}
+details li{margin:4px 0}
+#log{max-height:160px;overflow:auto;font-size:14px;color:var(--mut);margin:0;padding-left:18px}
+#win{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:9}
+#win div{background:var(--bg);padding:28px;border-radius:18px;text-align:center;max-width:90vw}
+#win h2{font:400 34px/1.1 "Russo One";margin:0 0 16px}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Мандавошка</h1>
+<p class="sub">Доска-крест на четверых, два кубика, по пять фишек. Обойди круг и загони всех домой.</p>
+<div id="board"></div>
+</section>
+<aside>
+<div class="panel"><div class="turn"><div class="dice"><button class="die" id="d0" aria-label="Кубик 1"></button><button class="die" id="d1" aria-label="Кубик 2"></button><span id="extra"></span></div></div>
+<div id="status">…</div><div id="hint"></div><div class="row" style="margin-top:10px"><button id="rollb">Бросить кубики</button><button id="buyb" hidden>Выкупить фишку за 6</button></div></div>
+<div class="panel" id="players"></div>
+<div class="panel">
+<div class="row" style="margin-bottom:8px"><label for="mode">Игроки</label>
+<select id="mode"><option value="1">Я против 3 ботов</option><option value="2">2 человека и 2 бота</option><option value="3">3 человека и 1 бот</option><option value="4">4 человека за одним экраном</option><option value="0">Только боты (посмотреть)</option></select></div>
+<button id="new">Новая игра</button>
+</div>
+<details class="panel" open><summary>Правила</summary><ul>
+<li>У каждого 5 фишек в своей мандале. Фишки идут против часовой стрелки, а бросают по очереди по часовой: ты внизу, после тебя бросает игрок слева, потом напротив, потом справа.</li>
+<li>Бросают 2 кубика прямо на доску. Каждым кубиком можно ходить отдельно, а можно одной фишкой на сумму. Нажми на фишку, потом на клетку, куда её поставить. Можно сразу сделать два хода одной фишкой: например, нажать фишку в мандале и клетку на 4 впереди старта — она выйдет по 6 и пройдёт 4. Подсказок нет: порядок кубиков и все решения — твои.</li>
+<li>Изредка кубик падает на фишку, которая в игре: его число не играет, ходишь только вторым.</li>
+<li>Фишка выходит только по шестёрке (именно по кубику 6, не по сумме) на свою клетку с шестью точками.</li>
+<li>Спирали — домики. Встал на клетку рядом с домиком — сам решаешь, спрятаться в домик или остаться на дорожке. В домике не рубят. Если перед домиком (на клетке рядом с ним) встала любая фишка, домик закрыт: спрятанной фишкой ходить нельзя, пока та не уйдёт. Но если у кого-то выпало 1-1 (и ни один кубик не упал на фишку), все фишки из домиков уходят обратно в мандалы.</li>
+<li>Полёты: четыре клетки вокруг центра (7-я клетка от края луча), нарисованы как домики. Стоишь на клетке полёта и выпала 1 — прыгаешь прямо на соседнюю клетку полёта (по стрелке, только вперёд). Выпала 3 — прыгаешь по диагонали через центр на противоположную, можно вперёд или назад. На клетках полёта рубят.</li>
+<li>Перекидка (бросаешь ещё раз после хода): куш — любой дубль 1-1, 2-2, … 6-6 (если ни один кубик не упал на фишку), прыжок по зеркалу, срубил чужую фишку.</li>
+<li>Перепрыгивать фишки нельзя (ни свои, ни чужие): если впереди стоит фишка, дальше неё этим числом не пойдёшь — можно только встать на неё и срубить. Фишки в домиках и на клетках-шестёрках не мешают.</li>
+<li>Встал на чужую фишку — срубил, она уходит в плен к тебе и лежит в самом углу у твоей мандалы: видно, у кого чья фишка и у кого её выкупать. Рубить обязательно, в том числе когда для рубки надо сначала выставить фишку по 6, а потом срубить вторым кубиком. Если мог срубить, а сходил иначе, фишка, которая могла рубить, уходит в болото (центр поля). Из болота выходят по шестёрке.</li>
+<li>Свою срубленную фишку можно выкупить шестёркой: шестёрка достаётся тому, кто срубил.</li>
+<li>Дом — пять клеток с точками в середине своего луча. Заходить нужно точно на свободную клетку, не перепрыгивая свои фишки. Зашедшую фишку можно потом двигать глубже, пока не упрётся до конца. Можно и не заходить, а пойти на второй круг: решаешь сам. Не подошло число — фишка идёт на второй круг.</li>
+<li>Побеждает тот, кто первым загнал домой все 5 фишек.</ul></details>
+<details class="panel"><summary>Ход игры</summary><ol id="log"></ol></details>
+</aside>
+</main>
+<div id="win"><div><h2 id="wint"></h2><button id="again">Ещё раз</button></div></div>
+<script>
+{
+const NAMES=['Махагон','Вишнёвые','Синие','Ореховые'];
+const ORDER=[2,1,0,3]; // turns go clockwise on screen: bottom, left, top, right
+const NEXT=p=>ORDER[(ORDER.indexOf(p)+1)%4];
+const DARK=[true,false,true,true];
+const COLORS=['var(--c0)','var(--c1)','var(--c2)','var(--c3)'];
+const NP=5;
+const GEN=['махагона','вишнёвых','синих','ореховых'];
+const rot=([r,c])=>[14-c,r]; // counterclockwise
+const rotK=(x,k)=>{for(let i=0;i<k;i++)x=rot(x);return x};
+const RING=[];
+{const seg=a=>a.forEach(x=>RING.push(x)),R=(f,t)=>{const o=[];for(let i=f;f<=t?i<=t:i>=t;i+=f<=t?1:-1)o.push(i);return o};
+seg(R(0,5).map(r=>[r,6]));seg([[6,6]]);seg(R(5,0).map(c=>[6,c]));seg([[7,0]]);seg(R(0,5).map(c=>[8,c]));seg([[8,6]]);seg(R(9,14).map(r=>[r,6]));seg([[14,7]]);seg(R(14,9).map(r=>[r,8]));seg([[8,8]]);seg(R(9,14).map(c=>[8,c]));seg([[7,14]]);seg(R(14,9).map(c=>[6,c]));seg([[6,8]]);seg(R(5,0).map(r=>[r,8]));seg([[0,7]]);}
+const HOME0=[[1,7],[2,7],[3,7],[4,7],[5,7]],ARROW0=[6,7],CENTER=[7,7],START0=[0,5],SPIRAL0=[[2,5],[3,9]],YARD0=[[1,1],[1,3],[3,1],[3,3],[2,2]];
+const key=x=>x.join(',');
+const SAFE=new Map(); // ring index -> spiral cell
+[0,1,2,3].forEach(k=>[[[2,6],[2,5]],[[3,8],[3,9]]].forEach(([a,sp])=>{const i=RING.findIndex(x=>key(x)==key(rotK(a,k)));SAFE.set(i,rotK(sp,k))}));
+const YARD=-1,PAD=0,HOME=100,SWAMP=200,PRIS=300;
+const $=i=>document.getElementById(i);
+const board=$('board');
+let S,busy=false,timer=null,passT=null,anim=null,thrown=false,pick=null,DSTMAP={},warn='';
+
+function fresh(mode){
+  const seat=i=>ORDER.indexOf(i);
+  const human=[0,1,2,3].map(i=>mode==4?true:mode==3?seat(i)<3:mode==2?(i==2||i==0):mode==1?i==2:false);
+  return {v:6,mode,human,pcs:[0,1,2,3].map(()=>Array(NP).fill(YARD)),hid:[0,1,2,3].map(()=>Array(NP).fill(false)),cur:2,dice:[],used:[],sel:0,again:false,bonus:[0,0,0,0],phase:'roll',winner:null,log:[]};
+}
+const ri=(p,v)=>(14*p+v-1)%56;
+const isRing=v=>v>=1&&v<HOME;
+function cellOf(p,k,v){
+  if(anim&&anim.p==p&&anim.k==k)return anim.c;
+  if(v==YARD)return rotK(YARD0[k],p);
+  if(v==PAD)return rotK(START0,p);
+  if(v>=PRIS)return null;
+  if(v==SWAMP)return CENTER;
+  if(v>=HOME)return rotK(HOME0[v-HOME],p);
+  const i=ri(p,v);return (S.hid[p][k]&&SAFE.get(i))||RING[i];
+}
+function onRing(i){const o=[];for(let p=0;p<4;p++)S.pcs[p].forEach((v,k)=>{if(isRing(v)&&ri(p,v)==i&&!S.hid[p][k])o.push([p,k])});return o}
+function inHouse(i){for(let p=0;p<4;p++)for(let k=0;k<NP;k++){const v=S.pcs[p][k];if(isRing(v)&&ri(p,v)==i&&S.hid[p][k])return true}return false}
+const padFree=p=>!S.pcs[p].includes(PAD);
+// flights: the 4 cells around the centre. On a 1: straight to the next flight cell (forward only). On a 3: diagonally through the centre to the opposite one (forward or back).
+const JUMPS=[];
+{const idx=x=>RING.findIndex(y=>key(y)==key(x));
+ const F=[[6,6],[8,6],[8,8],[6,8]].map(idx);
+ F.forEach((f,i)=>{JUMPS.push({from:f,to:F[(i+1)%4],die:1,dir:1},{from:f,to:F[(i+2)%4],die:3,dir:1},{from:f,to:F[(i+2)%4],die:3,dir:-1})});}
+const FLYC=new Set(['6,6','8,6','8,8','6,8']);
+const JFROM=new Set(JUMPS.map(j=>j.from));
+// returns {to, cap:[[q,j]...]} or null
+function plan(p,k,d,sum){
+  const v=S.pcs[p][k];
+  if(v==YARD||v==SWAMP)return !sum&&d==6&&padFree(p)?{to:PAD,cap:[]}:null;
+  if(v>=HOME&&v<HOME+5){ // push deeper inside home, without jumping over own pieces
+    const j=v-HOME,t=j+d;if(t>4)return null;
+    for(let x=j+1;x<=t;x++)if(S.pcs[p].includes(HOME+x))return null;
+    return {to:HOME+t,cap:[]};
+  }
+  if(v>=HOME)return null;
+  if(S.hid[p][k]&&onRing(ri(p,v)).length)return null; // someone stands in front of the house: it is closed
+  let t=v+d;
+  const home=t>=57&&t<=61&&!S.pcs[p].includes(HOME+t-57)&&!blocked(p,v,d,true)?{to:HOME+t-57,cap:[]}:null;
+  if(t>56)t-=56;
+  const r=blocked(p,v,d,false)?null:land(p,t);
+  return home&&r?[home,r]:home||r;
+}
+// no piece (any colour) may be jumped over on the way; a piece in a house or on a start square doesn't block
+function blocked(p,v,d,toHome){
+  for(let i=1;i<d;i++){const x=v+i;
+    if(toHome&&x>=57){if(S.pcs[p].includes(HOME+x-57))return true}
+    else if(onRing(ri(p,x>56?x-56:x)).length)return true}
+  return false;
+}
+function land(p,t){
+  const i=ri(p,t),here=onRing(i);
+  if(here.some(([q])=>q==p))return null;
+  return {to:t,cap:here};
+}
+function jumpPlans(p,k,d){
+  const v=S.pcs[p][k],o=[];if(!isRing(v))return o;
+  const i=ri(p,v);
+  JUMPS.forEach(J=>{if(J.from!=i||J.die!=d)return;
+    let delta=(J.to-i+56)%56;if(J.dir<0)delta-=56;
+    let t=v+delta;if(t>56)t-=56;if(t<1)return;
+    const m=land(p,t);if(m)o.push({...m,jump:true,back:delta<0})});
+  return o;
+}
+const dval=di=>di=='s'?S.dice[0]+S.dice[1]:S.dice[di];
+const usable=di=>di=='s'?S.dice.length>=2&&!S.used[0]&&!S.used[1]:!S.used[di];
+function actions(){
+  const p=S.cur,o=[];
+  [...S.dice.map((_,i)=>i),'s'].forEach(di=>{if(!usable(di))return;const d=dval(di),sum=di=='s';
+    const add=x=>{o.push(x);if(isRing(x.to)&&SAFE.has(ri(p,x.to))&&!inHouse(ri(p,x.to)))o.push({...x,hide:true,cap:[]})};
+    for(let k=0;k<NP;k++){let m=plan(p,k,d,sum);if(m)(Array.isArray(m)?m:[m]).forEach(x=>add({di,k,...x}));if(!sum)jumpPlans(p,k,d).forEach(j=>add({di,k,...j}))}
+    if(!sum&&d==6)for(let q=0;q<4;q++)if(q!=p)S.pcs[p].forEach((v,k)=>{if(v==PRIS+q)o.push({di,k,buy:q,cap:[]})});
+  });
+  return o;
+}
+function log(t){S.log.unshift(t);if(S.log.length>100)S.log.pop()}
+
+const PIP={1:[[50,50]],2:[[30,30],[70,70]],3:[[27,27],[50,50],[73,73]],4:[[30,30],[70,30],[30,70],[70,70]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[30,24],[70,24],[30,50],[70,50],[30,76],[70,76]]};
+const svg=(b,k=0)=>`<svg viewBox="0 0 100 100"><g transform="rotate(${-90*k} 50 50)">${b}</g></svg>`;
+const pips=(n,k)=>svg(PIP[n].map(([x,y])=>`<circle class="pip" cx="${x}" cy="${y}" r="8"/>`).join(''),k);
+const arrow='<path d="M18 50H82M18 50l12-10M18 50l12 10M82 50l-12-10M82 50l-12 10"/>';
+const cross='<path d="M22 22L78 78M78 22L22 78M22 22h14M22 22v14M78 78h-14M78 78v-14M78 22h-14M78 22v14M22 78h14M22 78v-14"/>';
+const frame='<rect x="10" y="10" width="80" height="80" rx="12"/>';
+const spiral=[14,24,34].map(i=>`<rect x="${i}" y="${i}" width="${100-2*i}" height="${100-2*i}" rx="${16-i/3}"/>`).join('')+'<rect x="6" y="6" width="88" height="88" rx="16"/>';
+let SWIRL='<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="5"/>';
+for(let i=0;i<12;i++){const a=i*30*Math.PI/180,P=(r,t)=>`${(50+r*Math.cos(a+t)).toFixed(1)} ${(50+r*Math.sin(a+t)).toFixed(1)}`;
+  SWIRL+=`<path d="M${P(9,0)}Q${P(30,.25)} ${P(44,1.05)}"/><path d="M${P(20,.15)}Q${P(36,.45)} ${P(43,.95)}"/>`}
+SWIRL+='</svg>';
+let MAND='';
+{let m='<circle cx="100" cy="100" r="8"/><circle cx="100" cy="100" r="18"/>';
+ [[12,30,12,5],[16,50,14,6],[20,70,14,6],[24,88,10,5]].forEach(([n,r,a,b],j)=>{for(let i=0;i<n;i++){const ang=360*i/n+(j%2?180/n:0);m+=`<ellipse cx="100" cy="${100-r}" rx="${b}" ry="${a}" transform="rotate(${ang} 100 100)"/>`}m+=`<circle cx="100" cy="100" r="${r+a*.6}"/>`});
+ MAND=`<svg viewBox="0 0 200 200">${m}</svg>`;}
+
+function draw(){
+  const acts=S.phase=='move'&&S.human[S.cur]&&S.winner==null&&!busy?actions().filter(a=>a.buy==null):[];
+  const can=[...new Set(acts.map(a=>a.k))];if(!can.includes(pick))pick=null;
+  let h='';
+  const put=([r,c],inner,cls='',style='')=>h+=`<div class="c ${cls}" data-rc="${r},${c}" style="grid-area:${r+1}/${c+1};${style}">${inner}</div>`;
+  RING.forEach(x=>put(x,FLYC.has(key(x))?svg(spiral):'',FLYC.has(key(x))?'flyc':''));
+  for(let k=0;k<4;k++){
+    HOME0.forEach((x,j)=>put(rotK(x,k),pips(5-j,k)));
+    put(rotK(ARROW0,k),svg(arrow,k));
+    put(rotK(START0,k),pips(6,k),'go',`--pc:${COLORS[k]}`);
+    SPIRAL0.forEach(x=>put(rotK(x,k),svg(spiral),'safe'));
+    const [r,c]=rotK([0,0],k);const r0=r?r-4:0,c0=c?c-4:0;
+    h+=`<div class="mand" style="grid-area:${r0+1}/${c0+1}/span 5/span 5">${MAND}</div>`;
+  }
+  put(CENTER,svg(cross),'swamp');
+  const at={};
+  for(let p=0;p<4;p++)S.pcs[p].forEach((v,k)=>{const c=cellOf(p,k,v);if(c)(at[key(c)]=at[key(c)]||[]).push([p,k])});
+  const OFF=[[-24,-24],[24,-24],[-24,24],[24,24],[0,0]];
+  for(const c in at){const [r,cc]=c.split(',').map(Number),g=at[c];
+    g.forEach(([p,k],i)=>{const m=g.length>1,o=OFF[i%5],ok=p==S.cur&&can.includes(k),pk=ok&&pick===k;
+      h+=`<div class="pc${ok?' can':''}${pk?' picked':''}" data-rc="${r},${cc}" data-p="${p}" data-k="${k}" style="grid-area:${r+1}/${cc+1};background:${COLORS[p]};--sw:${DARK[p]?'#f6e3c2':'#2a140a'};${m?`transform:translate(${o[0]}%,${o[1]}%) scale(.6)`:''}" ${ok?`tabindex="0" role="button"`:''} aria-label="${NAMES[p]}, фишка ${k+1}">${SWIRL}</div>`})}
+  for(let c=0;c<4;c++){const pr=[];for(let q=0;q<4;q++)S.pcs[q].forEach((v,j)=>{if(v==PRIS+c)pr.push([q,j])});
+    if(!pr.length)continue;const cells=[[0,0],[0,1],[0,2]].map(x=>rotK(x,c)),rs=cells.map(x=>x[0]),cs=cells.map(x=>x[1]),hor=new Set(rs).size==1;
+    h+=`<div class="jail" style="grid-area:${Math.min(...rs)+1}/${Math.min(...cs)+1}/span ${hor?1:3}/span ${hor?3:1};grid-template-columns:repeat(${(hor?3:1)*(pr.length>3?2:1)},1fr)" title="Пленные у ${GEN[c]}">${pr.map(([q,j])=>`<span class="pc mini2" style="background:${COLORS[q]};--sw:${DARK[q]?'#f6e3c2':'#2a140a'}" aria-label="${NAMES[q]}, фишка ${j+1}, в плену у ${GEN[c]}">${SWIRL}</span>`).join('')}</div>`}
+  DSTMAP={};if(pick!=null){const g={};acts.filter(a=>a.k==pick).forEach(a=>{const c=key(dest(a));(g[c]=g[c]||[]).push(a)});for(const c in g)DSTMAP[c]=best1(g[c]);
+    // two moves of the same piece in a row (e.g. out on a 6, then on with the other die; or step onto a flight cell, then fly)
+    acts.filter(a=>a.k==pick&&a.di!='s').forEach(a1=>{const undo=applySim(a1);
+      actions().filter(a=>a.k==pick&&a.buy==null&&a.di!='s').forEach(a2=>{const c=key(dest(a2));if(!DSTMAP[c])DSTMAP[c]={combo:[a1,a2],k:pick}});undo()})}
+  (S.dpos||[]).forEach(([x,y,r],i)=>{if(S.dice[i]==null)return;
+    h+=`<div class="bdie${thrown?' throw':''}${S.voids&&S.voids[i]?' void':''}" style="left:${x}%;top:${y}%;--dx:${(50-x)*6}%;--dy:${(110-y)*6}%;--r:${r*3}deg;transform:rotate(${r}deg)">${[0,1,2,3,4,5,6,7,8].map(j=>`<i style="visibility:${DP[S.dice[i]].includes(j)?'visible':'hidden'}"></i>`).join('')}</div>`});
+  thrown=false;
+  board.innerHTML=h;
+  board.querySelectorAll('.pc.can').forEach(e=>{e.onkeydown=ev=>{if(ev.key=='Enter'||ev.key==' '){ev.preventDefault();userMove(+e.dataset.k)}}});
+  [0,1].forEach(i=>{const d=$('d'+i),n=S.dice[i];d.innerHTML='<i></i>'.repeat(9);[...d.children].forEach((e,j)=>e.style.visibility=(DP[n]||[]).includes(j)?'visible':'hidden');
+    d.classList.toggle('used',!!S.used[i]);d.classList.toggle('void',!!(S.voids&&S.voids[i]));d.style.borderColor=COLORS[S.cur]});
+  $('extra').textContent=S.dice.length>2?`+ бонус: ${S.dice.slice(2).map((d,i)=>S.used[i+2]?'✓':d).join(', ')}`:'';
+  const hum=S.human[S.cur]&&S.winner==null;
+  $('rollb').hidden=!(hum&&S.phase=='roll');
+  $('buyb').hidden=!(hum&&S.phase=='move'&&actions().some(a=>a.buy!=null));
+  $('players').innerHTML=ORDER.map(p=>[NAMES[p],p]).map(([n,p])=>{const pr=[];for(let q=0;q<4;q++)S.pcs[q].forEach(v=>{if(v==PRIS+p)pr.push(q)});const sw=S.pcs[p].filter(v=>v==SWAMP).length;
+    return `<div class="pl${p==S.cur?' on':''}"><span class="dot" style="background:${COLORS[p]}"></span>${n} · ${S.human[p]?'человек':'бот'}${pr.length?' · пленные:'+pr.map(q=>`<span class="mini" style="background:${COLORS[q]}"></span>`).join(''):''}${sw?` · в болоте ${sw}`:''}<small>дома ${S.pcs[p].filter(v=>v>=HOME&&v<SWAMP).length}/5</small></div>`}).join('');
+  $('status').textContent=S.winner!=null?`Победили ${NAMES[S.winner]}!`:`Ходят ${NAMES[S.cur]}${S.human[S.cur]?'':' (бот)'}`;
+  $('hint').textContent=S.winner!=null?'':!S.human[S.cur]?'Бот думает…':S.phase=='pass'?'Ход переходит дальше.':S.phase=='roll'?'Брось кубики (кнопка или пробел).':(S.voids&&S.voids.some(Boolean)?'Кубик упал на фишку и не играет. ':'')+(warn?warn+' ':'')+(pick==null?'Нажми на свою фишку, которой хочешь ходить.':'Теперь нажми на клетку, куда её поставить.');
+  $('log').innerHTML=S.log.map(t=>`<li>${t}</li>`).join('');
+  $('win').style.display=S.winner!=null?'grid':'none';
+  if(S.winner!=null)$('wint').textContent=`Победили ${NAMES[S.winner]}!`;
+}
+const DP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+
+// dice rattle, synthesised (no files): short knocks of filtered noise
+let AC=null;
+addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume()}catch(e){}},true);
+function diceSound(){
+  if(!AC)return;try{
+  const t0=AC.currentTime,len=Math.floor(AC.sampleRate*.05),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+  const hits=[0,.06,.11,.19,.24,.33,.4,.52,.58];
+  hits.forEach((dt,i)=>{const src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+    src.buffer=buf;f.type='bandpass';f.frequency.value=900+Math.random()*1800;f.Q.value=3;
+    g.gain.value=(i<hits.length-2?.5:.8)*(0.6+Math.random()*.4);
+    src.connect(f).connect(g).connect(AC.destination);src.start(t0+dt+Math.random()*.02)});
+  }catch(e){}
+}
+function roll(){
+  diceSound();
+  const p=S.cur;
+  const d6=()=>{try{const a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=4294967292);return 1+a[0]%6}catch(e){return 1+Math.floor(Math.random()*6)}};
+  S.dice=[d6(),d6()];
+  for(;S.bonus[p]>0;S.bonus[p]--)S.dice.push(6);
+  S.used=S.dice.map(()=>false);S.voids=[false,false];
+  // throw dice onto the board; a die that lands on a piece in play is not played (rare)
+  const occ=new Set();for(let q=0;q<4;q++)S.pcs[q].forEach((v,k)=>{if(v==YARD||(v>=HOME&&v<SWAMP))return;const c=cellOf(q,k,v);if(c)occ.add(key(c))});
+  const occList=[...occ].map(k=>k.split(',').map(Number)),ctr=([r,c])=>[2.2+(c+.5)*95.6/15,2.2+(r+.5)*95.6/15];
+  const near=(x,y)=>occList.some(rc=>{const [cx,cy]=ctr(rc);return Math.hypot(x+2.7-cx,y+2.7-cy)<5.2});
+  S.dpos=[];
+  for(let i=0;i<2;i++){let x,y;
+    if(occList.length&&Math.random()<.06){const [cx,cy]=ctr(occList[Math.floor(Math.random()*occList.length)]);x=cx-2.7+(Math.random()-.5)*2;y=cy-2.7+(Math.random()-.5)*2;S.voids[i]=true;S.used[i]=true}
+    else{let n=0;do{x=3+Math.random()*88;y=3+Math.random()*88}while(++n<60&&(near(x,y)||(i&&Math.hypot(x-S.dpos[0][0],y-S.dpos[0][1])<8)))}
+    S.dpos.push([x,y,Math.round(Math.random()*90-45)]);
+  }
+  thrown=true;
+  ['d0','d1'].forEach(i=>{const d=$(i);d.classList.remove('rolling');void d.offsetWidth;d.classList.add('rolling')});
+  const [a,b]=S.dice;
+  log(`${NAMES[p]}: выпало ${a} и ${b}${S.dice.length>2?' + бонусная 6':''}`);
+  S.voids.forEach((v,i)=>{if(v)log(`Кубик ${S.dice[i]} упал на фишку и не играет`)});
+  const clean=!S.voids[0]&&!S.voids[1]; // a die on a piece cancels kush and 1-1
+  if(clean&&a==b){S.again=true;log(`Куш ${a}-${b}! После хода перекидка`)}
+  if(clean&&a==1&&b==1){let n=0;for(let q=0;q<4;q++)S.pcs[q].forEach((v,k)=>{if(isRing(v)&&S.hid[q][k]){S.pcs[q][k]=YARD;S.hid[q][k]=false;n++}});
+    log(n?`1-1: все фишки из домиков (${n}) уходят обратно в мандалы`:'1-1: в домиках никого нет')}
+  S.phase='move';afterAction();
+}
+function afterAction(){
+  if(S.winner!=null){draw();return}
+  const a=actions();
+  if(!a.length){
+    const left=S.dice.some((d,i)=>!S.used[i]);
+    if(left)log(`${NAMES[S.cur]}: хода нет`);
+    S.phase='pass';draw();clearTimeout(passT);passT=setTimeout(endTurn,left?1500:800);return;
+  }
+  draw();schedule();
+}
+function endTurn(){warn='';
+  if(S.phase!='pass')return;
+  if(S.again){S.again=false;log(`${NAMES[S.cur]}: перекидка`)}
+  else S.cur=NEXT(S.cur);
+  S.phase='roll';S.dice=[];S.used=[];S.voids=[];S.dpos=[];pick=null;
+  draw();schedule();
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function pathCells(p,v,d,to){
+  const o=[];if(v==YARD||v==SWAMP)return o;
+  if(v>=HOME){for(let i=1;i<=d;i++)o.push(rotK(HOME0[v-HOME+i],p));return o}
+  for(let i=1;i<=d;i++){const t=v+i;
+    if(to>=HOME&&t>=57)o.push(rotK(HOME0[t-57],p));
+    else o.push(RING[ri(p,t>56?t-56:t)]);}
+  return o;
+}
+async function act(a,hold){
+  busy=true;const p=S.cur,d=dval(a.di);
+  const capK=findCap();
+  if(a.di=='s'){S.used[0]=S.used[1]=true}else S.used[a.di]=true;
+  if(a.buy!=null){S.pcs[p][a.k]=YARD;S.bonus[a.buy]++;log(`${NAMES[p]} выкупили фишку ${a.k+1} у ${GEN[a.buy]}: им достаётся шестёрка`)}
+  else{
+    const v=S.pcs[p][a.k];
+    if(a.jump){anim={p,k:a.k,c:RING[ri(p,a.to)]};draw();await wait(350);log(`${NAMES[p]}: фишка ${a.k+1} полетела${a.back?' назад':''}`);S.again=true}
+    else for(const c of pathCells(p,v,d,a.to)){anim={p,k:a.k,c};draw();await wait(120)}
+    anim=null;S.pcs[p][a.k]=a.to;S.hid[p][a.k]=!!a.hide;if(a.hide)log(`${NAMES[p]}: фишка ${a.k+1} спряталась в домик`);
+    if(v==SWAMP)log(`${NAMES[p]}: фишка ${a.k+1} выбралась из болота`);
+    a.cap.forEach(([q,j])=>{S.pcs[q][j]=PRIS+p;S.hid[q][j]=false;log(`${NAMES[p]} срубили фишку ${GEN[q]} ${j+1}: перекидка`);S.again=true});
+    if(a.to>=HOME&&a.to<SWAMP)log(`${NAMES[p]}: фишка ${a.k+1} дома`);
+  }
+  if(!a.cap.length&&capK!=null&&findCap()==null){
+    const k=capK;if(S.pcs[p][k]<HOME||S.pcs[p][k]==YARD){S.pcs[p][k]=SWAMP;S.hid[p][k]=false;log(`${NAMES[p]} не срубили, хотя могли: фишка ${k+1} уходит в болото`)}
+  }
+  if(S.pcs[p].every(v=>v>=HOME&&v<SWAMP)){S.winner=p;log(`${NAMES[p]} победили!`)}
+  busy=false;if(!hold)afterAction();
+}
+function threat(p,i){ // chance-ish that piece of p at ring index i is hit next round
+  let n=0;for(let q=0;q<4;q++)if(q!=p)S.pcs[q].forEach(v=>{let from=null;if(isRing(v))from=ri(q,v);else if(v==PAD)from=(ri(q,1)+55)%56;if(from==null)return;
+    const d=(i-from+56)%56;if(d>=1&&d<=6)n+=.32;else if(d>=7&&d<=12)n+=.1;
+    JUMPS.forEach(J=>{if(J.from==from&&J.to==i)n+=.17})});
+  return Math.min(n,1);
+}
+function value(p){
+  let s=0;
+  S.pcs[p].forEach((v,k)=>{
+    if(v==YARD)s-=10;else if(v==PAD)s+=25; // start square is safe: worth keeping a piece there
+    else if(v>=PRIS)s-=12;else if(v==SWAMP)s-=6;
+    else if(v>=HOME)s+=110+(v-HOME)*3;
+    else{const i=ri(p,v),hid=S.hid[p][k],risk=hid?.11:threat(p,i);s+=14+v*1.2-risk*(18+v*1.3)}});
+  return s;
+}
+function evalAfter(a){
+  const p=S.cur,keep=S.pcs.map(x=>x.slice()),kh=S.hid.map(x=>x.slice()),kb=S.bonus.slice();
+  if(a.buy!=null){S.pcs[p][a.k]=YARD;S.bonus[a.buy]++}
+  else{S.pcs[p][a.k]=a.to;S.hid[p][a.k]=!!a.hide;a.cap.forEach(([q,j])=>S.pcs[q][j]=PRIS+p)}
+  let sc=value(p);for(let q=0;q<4;q++)if(q!=p)sc-=value(q)*.45;
+  if(a.cap.length||a.jump)sc+=12;if(a.buy!=null)sc-=6;
+  S.pcs=keep;S.hid=kh;S.bonus=kb;
+  return sc;
+}
+// simulate an action on the live state; returns an undo function
+function applySim(a){
+  const p=S.cur,kp=S.pcs.map(x=>x.slice()),kh=S.hid.map(x=>x.slice()),ku=S.used.slice();
+  if(a.di=='s'){S.used[0]=S.used[1]=true}else S.used[a.di]=true;
+  if(a.buy!=null)S.pcs[p][a.k]=YARD;else{S.pcs[p][a.k]=a.to;S.hid[p][a.k]=!!a.hide;a.cap.forEach(([q,j])=>{S.pcs[q][j]=PRIS+p;S.hid[q][j]=false})}
+  return()=>{S.pcs=kp;S.hid=kh;S.used=ku};
+}
+// is a capture reachable this turn (one move, or two moves in a row, e.g. out on a 6 then hit with the other die)?
+// returns the index of the piece that would capture, or null
+function findCap(depth=2){
+  const A=actions();
+  const c=A.find(a=>a.cap.length);if(c)return c.k;
+  if(depth<=1)return null;
+  for(const a of A){if(a.buy!=null||a.hide)continue;const undo=applySim(a);const r=findCap(depth-1);undo();if(r!=null)return r}
+  return null;
+}
+function leadsToCap(a){if(a.cap.length)return true;const undo=applySim(a);const r=findCap(1);undo();return r!=null}
+async function actCombo([a1,a2]){
+  await act(a1,true);
+  if(S.winner!=null){afterAction();return}
+  const m=actions().find(x=>x.k==a2.k&&x.di==a2.di&&x.to==a2.to&&!!x.hide==!!a2.hide&&!!x.jump==!!a2.jump&&!!x.back==!!a2.back);
+  if(m)await act(m);else afterAction();
+}
+function stateScore(p){let sc=value(p);for(let q=0;q<4;q++)if(q!=p)sc-=value(q)*.45;return sc}
+// look ahead over the whole turn: try every order of the remaining dice and keep the best line
+function search(depth,root){
+  const p=S.cur;let A=actions();
+  if(!A.length||depth==0)return {s:stateScore(p)};
+  if(root){let c=A.filter(a=>a.cap.length);if(!c.length)c=A.filter(leadsToCap);if(c.length)A=c} // capturing is compulsory
+  if(A.length>14)A=A.map(a=>[evalAfter(a),a]).sort((x,y)=>y[0]-x[0]).slice(0,14).map(x=>x[1]);
+  let best={s:-1e9,a:A[0]};
+  for(const a of A){
+    const kb=S.bonus.slice();if(a.buy!=null)S.bonus[a.buy]++;
+    const undo=applySim(a);const r=search(depth-1,false);undo();S.bonus=kb;
+    const s=r.s+(a.cap.length?14:0)+(a.jump?10:0)+(a.di=='s'?-.5:0);
+    if(s>best.s)best={s,a};
+  }
+  return best;
+}
+function botPick(){
+  const left=S.used.filter(u=>!u).length;
+  return search(Math.min(3,left+1),true).a;
+}
+function schedule(){clearTimeout(timer);if(S.winner!=null||busy||S.human[S.cur])return;timer=setTimeout(()=>{if(S.phase=='roll')roll();else act(botPick())},S.phase=='roll'?650:500)}
+function userRoll(){if(busy||S.winner!=null||!S.human[S.cur]||S.phase!='roll')return;roll()}
+function userMove(k){if(busy||!S.human[S.cur]||S.phase!='move')return;pick=pick===k?null:k;draw()}
+function dest(a){const p=S.cur;if(a.to==PAD)return rotK(START0,p);if(a.to>=HOME)return rotK(HOME0[a.to-HOME],p);const i=ri(p,a.to);return a.hide?SAFE.get(i):RING[i]}
+function best1(L){ // same target cell reachable several ways: prefer a single die, and a flight that doesn't skip your home
+  return L.slice().sort((x,y)=>((x.di=='s')-(y.di=='s'))||((y.back?1:0)-(x.back?1:0))*(S.pcs[S.cur][x.k]>28?1:-1))[0]}
+[0,1].forEach(i=>$('d'+i).onclick=()=>{if(S.phase=='roll')userRoll()});
+$('rollb').onclick=userRoll;
+board.addEventListener('click',e=>{
+  if(busy||!S.human[S.cur]||S.phase!='move'||S.winner!=null)return;
+  const el=e.target.closest('[data-rc]');if(!el)return;const rc=el.dataset.rc;
+  if(pick!=null&&DSTMAP[rc]){const a=DSTMAP[rc];pick=null;warn='';a.combo?actCombo(a.combo):act(a);return}
+  if(el.classList.contains('can')){pick=+el.dataset.k===pick?null:+el.dataset.k;warn='';draw();return}
+  if(pick!=null){warn='Туда этой фишкой пойти нельзя.';draw()}
+});
+$('buyb').onclick=()=>{if(busy||!S.human[S.cur])return;const a=actions().find(x=>x.buy!=null);if(a)act(a)};
+document.addEventListener('keydown',e=>{if(e.code=='Space'&&!/SELECT|BUTTON/.test(e.target.tagName)&&!e.target.classList.contains('pc')){e.preventDefault();userRoll()}});
+function newGame(){clearTimeout(timer);clearTimeout(passT);pick=null;busy=false;anim=null;S=fresh(+$('mode').value);log('Новая игра');draw();schedule()}
+$('new').onclick=newGame;$('again').onclick=newGame;
+function start(d){if(d&&d.v==6&&d.pcs){S=d;busy=false;$('mode').value=String(S.mode);if(S.phase=='pass'){S.phase='move';afterAction()}else if(S.phase=='move')afterAction();else{draw();schedule()}}else newGame()}
+window.claude?.hot?.snapshot?.(()=>S);window.__mdbg=()=>S;window.__dst=()=>Object.keys(DSTMAP);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
