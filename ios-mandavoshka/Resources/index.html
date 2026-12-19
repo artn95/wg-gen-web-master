@@ -54,7 +54,7 @@ aside{display:grid;gap:14px}
 .die.rolling{animation:spin .4s}
 #extra{color:var(--mut);font-size:14px}
 .die.void{opacity:.35;background:#f3c9c3}
-.bdie{position:absolute;z-index:5;width:5.4%;aspect-ratio:1;pointer-events:none;perspective:600px}
+.bdie{position:absolute;z-index:5;width:3.9%;aspect-ratio:1;pointer-events:none;perspective:600px}
 .cube{position:absolute;inset:0;transform-style:preserve-3d}
 .face{position:absolute;inset:0;border-radius:16%;background:#fffaf0;border:1.5px solid #2a1a0e;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:9%;backface-visibility:hidden;box-shadow:inset 0 0 6px #0003}
 .face i{border-radius:50%;background:#2a1a0e;margin:12%;visibility:hidden}
@@ -104,7 +104,7 @@ details li{margin:4px 0}
 </div>
 <details class="panel" open><summary>Правила</summary><ul>
 <li>У каждого 5 фишек в своей мандале. Фишки идут против часовой стрелки, а бросают по очереди по часовой: ты внизу, после тебя бросает игрок слева, потом напротив, потом справа.</li>
-<li>Бросают 2 кубика прямо на доску (кнопкой, пробелом или встряхиванием телефона, если включено в настройках). Каждым кубиком можно ходить отдельно, а можно одной фишкой на сумму. Нажми на фишку, потом на клетку, куда её поставить. Можно сразу сделать два хода одной фишкой: например, нажать фишку в мандале и клетку на 4 впереди старта — она выйдет по 6 и пройдёт 4. Подсказок нет: порядок кубиков и все решения — твои.</li>
+<li>Бросают 2 кубика прямо на доску (кнопкой, пробелом или встряхиванием телефона, если включено в настройках). Каждым кубиком можно ходить отдельно, а можно одной фишкой на сумму. Нажми на фишку, потом на клетку, куда её поставить. Можно сразу сделать два хода одной фишкой: например, нажать фишку в мандале и клетку на 4 впереди старта — она выйдет по 6 и пройдёт 4. Если на старте уже стоит твоя фишка, нажми новую фишку в мандале и клетку на 4 впереди: фишка со старта пройдёт 4, а новая встанет на старт. Подсказок нет: порядок кубиков и все решения — твои.</li>
 <li>Изредка кубик падает на фишку, которая в игре: его число не играет, ходишь только вторым.</li>
 <li>Фишка выходит только по шестёрке (именно по кубику 6, не по сумме) на свою клетку с шестью точками.</li>
 <li>Спирали — домики. Встал на клетку рядом с домиком — сам решаешь, спрятаться в домик или остаться на дорожке. В домике не рубят. Если перед домиком (на клетке рядом с ним) встала любая фишка, домик закрыт: спрятанной фишкой ходить нельзя, пока та не уйдёт. Но если у кого-то выпало 1-1 (и ни один кубик не упал на фишку), все фишки из домиков уходят обратно в мандалы.</li>
@@ -237,7 +237,9 @@ let MAND='';
 
 function draw(){
   const acts=S.phase=='move'&&S.human[S.cur]&&S.winner==null&&!busy?actions().filter(a=>a.buy==null):[];
-  const can=[...new Set(acts.map(a=>a.k))];if(!can.includes(pick))pick=null;
+  const can=[...new Set(acts.map(a=>a.k))];
+  if(acts.length){const P=S.pcs[S.cur],k0=P.indexOf(PAD),six=S.dice.some((d,i)=>d==6&&!S.used[i]);
+    if(k0>=0&&six&&acts.some(a=>a.k==k0&&a.di!='s'&&S.dice[a.di]!=6))P.forEach((v,k)=>{if((v==YARD||v==SWAMP)&&!can.includes(k))can.push(k)})}if(!can.includes(pick))pick=null;
   let h='';
   const put=([r,c],inner,cls='',style='')=>h+=`<div class="c ${cls}" data-rc="${r},${c}" style="grid-area:${r+1}/${c+1};${style}">${inner}</div>`;
   RING.forEach(x=>put(x,FLYC.has(key(x))?svg(spiral):'',FLYC.has(key(x))?'flyc':''));
@@ -262,7 +264,11 @@ function draw(){
   DSTMAP={};if(pick!=null){const g={};acts.filter(a=>a.k==pick).forEach(a=>{const c=key(dest(a));(g[c]=g[c]||[]).push(a)});for(const c in g)DSTMAP[c]=best1(g[c]);
     // two moves of the same piece in a row (e.g. out on a 6, then on with the other die; or step onto a flight cell, then fly)
     acts.filter(a=>a.k==pick&&a.di!='s').forEach(a1=>{const undo=applySim(a1);
-      actions().filter(a=>a.k==pick&&a.buy==null&&a.di!='s').forEach(a2=>{const c=key(dest(a2));if(!DSTMAP[c])DSTMAP[c]={combo:[a1,a2],k:pick}});undo()})}
+      actions().filter(a=>a.k==pick&&a.buy==null&&a.di!='s').forEach(a2=>{const c=key(dest(a2));if(!DSTMAP[c])DSTMAP[c]={combo:[a1,a2],k:pick}});undo()});
+    // start square taken by your own piece: tap a piece in the mandala and the square N ahead — the piece on start goes N, the new one comes out on the 6
+    const pv=S.pcs[S.cur][pick],k0=S.pcs[S.cur].indexOf(PAD);
+    if((pv==YARD||pv==SWAMP)&&k0>=0)acts.filter(a=>a.k==k0&&a.di!='s'&&!a.hide&&!a.jump&&S.dice[a.di]!=6).forEach(a1=>{const c=key(dest(a1));const undo=applySim(a1);
+      const a2=actions().find(x=>x.k==pick&&x.to==PAD);undo();if(a2&&!DSTMAP[c])DSTMAP[c]={combo:[a1,a2],k:pick}})}
   (S.dpos||[]).forEach(([x,y,r],i)=>{if(S.dice[i]==null)return;
     h+=`<div class="bdie${S.voids&&S.voids[i]?' void':''}" data-d="${i}" style="left:${x}%;top:${y}%"><div class="bshadow"></div><div class="cube" style="transform:${FACE_ROT[S.dice[i]]} ">${cubeFaces()}</div></div>`});
   board.innerHTML=h;
@@ -288,7 +294,7 @@ const DP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const FACES=[[1,''],[6,'rotateY(180deg)'],[3,'rotateY(90deg)'],[4,'rotateY(-90deg)'],[5,'rotateX(90deg)'],[2,'rotateX(-90deg)']];
 const FACE_ROT={1:'rotateX(0deg) rotateY(0deg)',6:'rotateX(0deg) rotateY(180deg)',3:'rotateX(0deg) rotateY(-90deg)',4:'rotateX(0deg) rotateY(90deg)',5:'rotateX(-90deg) rotateY(0deg)',2:'rotateX(90deg) rotateY(0deg)'};
 const cubeFaces=()=>FACES.map(([n,t])=>`<div class="face" style="transform:${t} translateZ(var(--dh))">${[0,1,2,3,4,5,6,7,8].map(j=>`<i style="visibility:${DP[n].includes(j)?'visible':'hidden'}"></i>`).join('')}</div>`).join('');
-function setDieDepth(){const w=board.clientWidth*.054/2;board.style.setProperty('--dh',w.toFixed(1)+'px')}
+function setDieDepth(){const w=board.clientWidth*.039/2;board.style.setProperty('--dh',w.toFixed(1)+'px')}
 new ResizeObserver(()=>setDieDepth()).observe(board);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function throwAnim(){
@@ -298,9 +304,9 @@ function throwAnim(){
     const [x,y]=S.dpos[i],v=S.dice[i],sx=(50-x)*7+(i?30:-30),sy=(120-y)*7;
     // flight: falls in from the player's side, bounces three times, settles
     e.animate([
-      {transform:`translate(${sx}%,${sy}%) scale(2.2)`,offset:0},
+      {transform:`translate(${sx}%,${sy}%) scale(1.7)`,offset:0},
       {transform:`translate(${sx*.35}%,${sy*.35}%) scale(1)`,offset:hits[0]},
-      {transform:`translate(${sx*.2}%,${sy*.2}%) scale(1.35)`,offset:.55},
+      {transform:`translate(${sx*.2}%,${sy*.2}%) scale(1.22)`,offset:.55},
       {transform:`translate(${sx*.1}%,${sy*.1}%) scale(1)`,offset:hits[1]},
       {transform:`translate(${sx*.05}%,${sy*.05}%) scale(1.12)`,offset:.77},
       {transform:`translate(${sx*.02}%,${sy*.02}%) scale(1)`,offset:hits[2]},
@@ -308,7 +314,7 @@ function throwAnim(){
       {transform:'translate(0,0) scale(1)',offset:1}],{duration:D,easing:'linear'});
     const c=e.querySelector('.cube'),fin=FACE_ROT[v],ex=360*(2+Math.floor(Math.random()*2)),ey=360*(1+Math.floor(Math.random()*2));
     c.animate([{transform:`rotateZ(${Math.random()*360}deg) rotateX(${ex}deg) rotateY(${ey}deg) ${fin}`},{transform:`rotateZ(0deg) rotateX(0deg) rotateY(0deg) ${fin}`}],{duration:D*.93,easing:'cubic-bezier(.25,.7,.35,1)',fill:'backwards'});
-    hits.forEach((h,j)=>knock([.9,.55,.35,.2][j],h*D/1000+i*.035,true));
+    hits.slice(0,3).forEach((h,j)=>knock([.9,.6,.4][j],h*D/1000+i*.035,true));rattle(hits[2]*D/1000+i*.035,.35);
   });
 }
 
@@ -316,17 +322,23 @@ function throwAnim(){
 // dice rattle, synthesised (no files): short knocks of filtered noise
 let AC=null;
 addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume()}catch(e){}},true);
+// natural-ish sounds made from damped resonances (no sound files)
+function ping(t,f,g,dec){const o=AC.createOscillator(),e=AC.createGain();o.frequency.value=f;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.0001,t+dec);o.connect(e).connect(AC.destination);o.start(t);o.stop(t+dec+.01)}
 let NB=null;
-function knock(gain,delay=0,dice=false){ // one wooden knock: a die hitting the board, or a piece set down
+function click(t,g,hp){if(!NB){const len=Math.floor(AC.sampleRate*.012);NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,6)}
+  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),e=AC.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=hp;e.gain.value=g;s.connect(f).connect(e).connect(AC.destination);s.start(t)}
+function knock(gain,delay=0,dice=false){ // dice: a hard plastic cube hitting wood; otherwise a wooden piece set down
   if(!AC||!soundOn)return;try{
-  if(!NB){const len=Math.floor(AC.sampleRate*.06);NB=AC.createBuffer(1,len,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4)}
-  const t=AC.currentTime+delay,src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),o=AC.createOscillator(),og=AC.createGain();
-  src.buffer=NB;f.type='bandpass';f.frequency.value=dice?1500+Math.random()*900:700+Math.random()*200;f.Q.value=dice?4:2.5;g.gain.value=gain;
-  src.connect(f).connect(g).connect(AC.destination);src.start(t);
-  o.frequency.value=dice?380+Math.random()*120:180+Math.random()*40;og.gain.setValueAtTime(gain*.5,t);og.gain.exponentialRampToValueAtTime(.001,t+.08);
-  o.connect(og).connect(AC.destination);o.start(t);o.stop(t+.09);
+  const t=AC.currentTime+delay;
+  if(dice){const f=1700+Math.random()*500;
+    click(t,gain*.9,2500);[1,1.59,2.31,3.1].forEach((m,i)=>ping(t,f*m,gain*[.18,.11,.07,.04][i],.035+.02*Math.random()));
+    ping(t,110+Math.random()*30,gain*.35,.06);
+  }else{const f=520+Math.random()*80;
+    click(t,gain*.5,900);[1,2.03,3.2].forEach((m,i)=>ping(t,f*m,gain*[.22,.1,.05][i],.05));ping(t,85,gain*.4,.07);}
   }catch(e){}
 }
+function rattle(delay,gain){ // the die settles: a few tiny quick clicks
+  if(!AC||!soundOn)return;for(let i=0;i<4;i++)knock(gain*(.5-i*.1),delay+.03+i*(.025+Math.random()*.02),true)}
 let soundOn=true;
 $('snd').onchange=e=>{soundOn=e.target.checked;try{localStorage.setItem('manda-snd',soundOn?'1':'0')}catch(_){}};
 try{if(localStorage.getItem('manda-snd')=='0'){soundOn=false;$('snd').checked=false}}catch(_){}
@@ -352,10 +364,10 @@ function roll(){
   // throw dice onto the board; a die that lands on a piece in play is not played (rare)
   const occ=new Set();for(let q=0;q<4;q++)S.pcs[q].forEach((v,k)=>{if(v==YARD||(v>=HOME&&v<SWAMP))return;const c=cellOf(q,k,v);if(c)occ.add(key(c))});
   const occList=[...occ].map(k=>k.split(',').map(Number)),ctr=([r,c])=>[2.2+(c+.5)*95.6/15,2.2+(r+.5)*95.6/15];
-  const near=(x,y)=>occList.some(rc=>{const [cx,cy]=ctr(rc);return Math.hypot(x+2.7-cx,y+2.7-cy)<5.2});
+  const near=(x,y)=>occList.some(rc=>{const [cx,cy]=ctr(rc);return Math.hypot(x+1.95-cx,y+1.95-cy)<5.2});
   S.dpos=[];
   for(let i=0;i<2;i++){let x,y;
-    if(occList.length&&Math.random()<.06){const [cx,cy]=ctr(occList[Math.floor(Math.random()*occList.length)]);x=cx-2.7+(Math.random()-.5)*2;y=cy-2.7+(Math.random()-.5)*2;S.voids[i]=true;S.used[i]=true}
+    if(occList.length&&Math.random()<.06){const [cx,cy]=ctr(occList[Math.floor(Math.random()*occList.length)]);x=cx-1.95+(Math.random()-.5)*2;y=cy-1.95+(Math.random()-.5)*2;S.voids[i]=true;S.used[i]=true}
     else{let n=0;do{x=3+Math.random()*88;y=3+Math.random()*88}while(++n<60&&(near(x,y)||(i&&Math.hypot(x-S.dpos[0][0],y-S.dpos[0][1])<8)))}
     S.dpos.push([x,y,Math.round(Math.random()*90-45)]);
   }
