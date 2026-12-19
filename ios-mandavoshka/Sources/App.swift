@@ -14,6 +14,16 @@ struct MandavoshkaApp: App {
 
 // The whole game is the bundled index.html, shown in a web view.
 struct GameView: UIViewRepresentable {
+    final class Coordinator: NSObject, WKUIDelegate {
+        // lets "shake to roll" use the motion sensor without an extra prompt
+        @available(iOS 15.0, *)
+        func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+            decisionHandler(.grant)
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -22,6 +32,7 @@ struct GameView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.bounces = false
+        web.uiDelegate = context.coordinator
         if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
